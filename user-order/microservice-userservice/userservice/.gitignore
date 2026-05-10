@@ -1,0 +1,9 @@
+.env
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+docker-compose.prod.yml
+
+# Docker volumes
+mysql_data/

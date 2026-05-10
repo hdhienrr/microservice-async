@@ -1,0 +1,36 @@
+# Dependencies
+vendor/
+node_modules/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Database files (jika ada)
+*.sqlite
+*.sqlite3
+
+# Cache
+storage/framework/cache/
+storage/framework/sessions/
+storage/framework/views/
+storage/logs/*

@@ -1,0 +1,204 @@
+version: '3.8'
+
+services:
+  # Nginx Gateway - Central entry point untuk semua requests
+  nginx:
+    image: nginx:alpine
+    container_name: api-gateway
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - obat-app
+      - orderservice-app
+      - user-app
+      - ui-app
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # ==================== OBAT-OBATAN SERVICE ====================
+  obat-db:
+    image: mysql:8.0
+    container_name: obat-db
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: obat-obatan
+      MYSQL_USER: laravel
+      MYSQL_PASSWORD: secret
+    volumes:
+      - obat-db-data:/var/lib/mysql
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  obat-app:
+    build:
+      context: ./produk/obat-obatan/obat-obatan
+      dockerfile: Dockerfile
+    container_name: obat-app
+    working_dir: /var/www/html
+    volumes:
+      - ./produk/obat-obatan/obat-obatan:/var/www/html
+      - /var/www/html/vendor
+      - /var/www/html/node_modules
+    ports:
+      - "8000:80"
+    environment:
+      - APP_NAME=Laravel
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - APP_URL=http://localhost
+      - DB_CONNECTION=mysql
+      - DB_HOST=obat-db
+      - DB_PORT=3306
+      - DB_DATABASE=obat-obatan
+      - DB_USERNAME=laravel
+      - DB_PASSWORD=secret
+      - SESSION_DRIVER=database
+      - CACHE_STORE=database
+      - QUEUE_CONNECTION=database
+    depends_on:
+      - obat-db
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # ==================== ORDER SERVICE ====================
+  orderservice-app:
+    build:
+      context: ./user-order/microservice-userservice/orderservice
+      dockerfile: Dockerfile
+    container_name: orderservice-app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./user-order/microservice-userservice/orderservice:/var/www/html
+      - /var/www/html/vendor
+    ports:
+      - "8001:80"
+    environment:
+      - APP_NAME=Laravel
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - APP_URL=http://localhost:8001
+      - DB_CONNECTION=sqlite
+      - SESSION_DRIVER=database
+      - CACHE_STORE=database
+      - QUEUE_CONNECTION=database
+    depends_on: []
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # ==================== USER SERVICE (Python Flask) ====================
+  user-db:
+    image: mysql:8.0
+    container_name: user-db
+    ports:
+      - "3309:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: userservice
+    volumes:
+      - user-db-data:/var/lib/mysql
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  user-app:
+    build:
+      context: ./user-order/microservice-userservice/userservice
+      dockerfile: Dockerfile
+    container_name: user-app
+    ports:
+      - "5000:5000"
+    environment:
+      - DATABASE_URL=mysql+pymysql://root:root@user-db:3306/userservice
+      - JWT_SECRET_KEY=super-secret-key-12345
+      - JWT_ACCESS_TOKEN_EXPIRES_HOURS=12
+    depends_on:
+      - user-db
+    volumes:
+      - ./user-order/microservice-userservice/userservice:/app
+      - /app/__pycache__
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # ==================== UI MICROSERVICES ====================
+  ui-db:
+    image: mysql:8.0
+    container_name: ui-db
+    ports:
+      - "3308:3306"
+    environment:
+      MYSQL_DATABASE: laravel
+      MYSQL_USER: laravel
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ui-db-data:/var/lib/mysql
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  ui-redis:
+    image: redis:alpine
+    container_name: ui-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  ui-app:
+    build:
+      context: ./ui/Ui-Microservices
+      dockerfile: Dockerfile
+    container_name: ui-app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./ui/Ui-Microservices:/var/www/html
+      - /var/www/html/vendor
+      - /var/www/html/node_modules
+    ports:
+      - "8003:80"
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      DB_CONNECTION: mysql
+      DB_HOST: ui-db
+      DB_PORT: 3306
+      DB_DATABASE: laravel
+      DB_USERNAME: laravel
+      DB_PASSWORD: secret
+    depends_on:
+      - ui-db
+      - ui-redis
+    networks:
+      - app-network
+    restart: unless-stopped
+
+# Volumes untuk persistence database
+volumes:
+  obat-db-data:
+    driver: local
+  user-db-data:
+    driver: local
+  ui-db-data:
+    driver: local
+
+# Network untuk komunikasi antar services
+networks:
+  app-network:
+    driver: bridge

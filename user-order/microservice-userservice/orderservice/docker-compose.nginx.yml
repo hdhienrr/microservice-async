@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  # Nginx Proxy Layer
+  nginx:
+    image: nginx:alpine
+    container_name: order-nginx
+    ports:
+      - "8001:80"
+    volumes:
+      - ./apache.conf:/etc/apache2/conf-available/custom.conf:ro
+      - ./:/var/www/html
+    depends_on:
+      - apache
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Apache Backend
+  apache:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: order-apache
+    volumes:
+      - .:/var/www/html
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - DB_CONNECTION=sqlite
+      - SESSION_DRIVER=database
+      - CACHE_STORE=database
+      - QUEUE_CONNECTION=database
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    driver: bridge
